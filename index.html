@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Dominó Jugable</title>
+<style>
+body {
+    font-family: Arial;
+    background: #2e7d32;
+    color: white;
+    text-align: center;
+}
+
+#board {
+    margin: 20px;
+    padding: 10px;
+    background: #1b5e20;
+    min-height: 100px;
+}
+
+.tile {
+    display: inline-block;
+    padding: 10px;
+    margin: 5px;
+    background: white;
+    color: black;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.tile:hover {
+    background: #ddd;
+}
+</style>
+</head>
+<body>
+
+<h1>🎮 Dominó Jugable</h1>
+<div id="status"></div>
+<div id="board"></div>
+<div id="hand"></div>
+
+<script>
+
+class Domino {
+    constructor(l, r) {
+        this.left = l;
+        this.right = r;
+    }
+
+    matches(v) {
+        return this.left === v || this.right === v;
+    }
+
+    value() {
+        return this.left + this.right;
+    }
+}
+
+let deck = [];
+let players = [[], [], [], []];
+let board = [];
+
+let leftEnd = null;
+let rightEnd = null;
+
+let currentPlayer = 0;
+let scores = [0,0,0,0];
+
+let aiLevels = ["player","medium","hard","expert"];
+
+// =================
+// INIT
+// =================
+function initGame() {
+    generateDeck();
+    shuffle();
+    deal();
+    render();
+}
+
+function generateDeck() {
+    for (let i = 0; i <= 6; i++) {
+        for (let j = i; j <= 6; j++) {
+            deck.push(new Domino(i,j));
+        }
+    }
+}
+
+function shuffle() {
+    deck.sort(() => Math.random() - 0.5);
+}
+
+function deal() {
+    let p = 0;
+    while (deck.length > 0) {
+        players[p].push(deck.pop());
+        p = (p + 1) % 4;
+    }
+}
+
+// =================
+// TURNOS
+// =================
+function nextTurn() {
+
+    if (currentPlayer === 0) {
+        render();
+        return; // espera al jugador
+    }
+
+    let hand = players[currentPlayer];
+    let move = chooseMove(hand);
+
+    if (move) {
+        place(move);
+        hand.splice(hand.indexOf(move), 1);
+
+        if (hand.length === 0) {
+            endGame(currentPlayer);
+            return;
+        }
+    }
+
+    currentPlayer = (currentPlayer + 1) % 4;
+    render();
+
+    setTimeout(nextTurn, 1000);
+}
+
+// =================
+// IA
+// =================
+function chooseMove(hand) {
+    let valid = getValidMoves(hand);
+    if (valid.length === 0) return null;
+
+    return valid.reduce((best, d) => 
+        d.value() > best.value() ? d : best
+    );
+}
+
+// =================
+// JUGADOR
+// =================
+function playTile(index) {
+
+    if (currentPlayer !== 0) return;
+
+    let tile = players[0][index];
+
+    if (!isValidMove(tile)) {
+        alert("Movimiento inválido");
+        return;
+    }
+
+    place(tile);
+    players[0].splice(index, 1);
+
+    if (players[0].length === 0) {
+        endGame(0);
+        return;
+    }
+
+    currentPlayer = 1;
+    render();
+    setTimeout(nextTurn, 1000);
+}
+
+// =================
+// VALIDACIÓN
+// =================
+function isValidMove(d) {
+    return board.length === 0 ||
+        d.matches(leftEnd) ||
+        d.matches(rightEnd);
+}
+
+function getValidMoves(hand) {
+    return hand.filter(isValidMove);
+}
+
+// =================
+// COLOCAR
+// =================
+function place(d) {
+
+    if (board.length === 0) {
+        board.push(d);
+        leftEnd = d.left;
+        rightEnd = d.right;
+        return;
+    }
+
+    if (d.left === rightEnd) {
+        rightEnd = d.right;
+        board.push(d);
+    } 
+    else if (d.right === rightEnd) {
+        rightEnd = d.left;
+        board.push(d);
+    }
+    else if (d.left === leftEnd) {
+        leftEnd = d.right;
+        board.unshift(d);
+    }
+    else if (d.right === leftEnd) {
+        leftEnd = d.left;
+        board.unshift(d);
+    }
+}
+
+// =================
+// FIN
+// =================
+function endGame(winner) {
+    let total = 0;
+
+    players.forEach(p => {
+        p.forEach(d => total += d.value());
+    });
+
+    scores[winner] += total;
+
+    document.getElementById("status").innerHTML =
+        "🏆 Ganador: Jugador " + winner +
+        "<br>Puntos: " + scores[winner];
+}
+
+// =================
+// RENDER
+// =================
+function render() {
+
+    document.getElementById("status").innerText =
+        currentPlayer === 0 ? "TU TURNO" : "Turno IA " + currentPlayer;
+
+    let boardDiv = document.getElementById("board");
+    boardDiv.innerHTML = "";
+
+    board.forEach(d => {
+        let div = document.createElement("div");
+        div.className = "tile";
+        div.innerText = d.left + "|" + d.right;
+        boardDiv.appendChild(div);
+    });
+
+    let handDiv = document.getElementById("hand");
+    handDiv.innerHTML = "<h3>Tu mano (click para jugar)</h3>";
+
+    players[0].forEach((d, i) => {
+        let div = document.createElement("div");
+        div.className = "tile";
+        div.innerText = d.left + "|" + d.right;
+        div.onclick = () => playTile(i);
+        handDiv.appendChild(div);
+    });
+}
+
+// =================
+// START
+// =================
+initGame();
+render();
+
+</script>
+
+</body>
+</html>
